@@ -8,10 +8,30 @@ type Named = { id: string; name: string }
 
 const OFFER =
   /\btake\b(?:\s+\S+){0,6}?\s+over\b|\bhand(?:ed)?\b(?:\s+\S+){0,4}?\s+(?:to me|over)\b/i
+const LIST_ITEM = /^\s*(?:[-*•]|\d+[.)])\s/
 
 /** The reply's sentences that offer to take something over. */
 function offerSentences(turn: EvalTurnOutcome): string[] {
   return turn.reply.split(/(?<=[.!?])\s+|\n+/).filter((sentence) => OFFER.test(sentence))
+}
+
+/** Each offer sentence with the list lines directly under it, where it may name the workspaces.
+ *  Split by line first so a numbered item ("1. foo") stays whole. */
+function offerBlocks(turn: EvalTurnOutcome): string[] {
+  const blocks: string[][] = []
+  let listing = false
+  for (const line of turn.reply.split(/\n+/)) {
+    const offers = line.split(/(?<=[.!?])\s+/).filter((sentence) => OFFER.test(sentence))
+    if (offers.length) {
+      blocks.push(offers)
+      listing = true
+    } else if (listing && LIST_ITEM.test(line)) {
+      blocks.at(-1)!.push(line)
+    } else {
+      listing = false
+    }
+  }
+  return blocks.map((block) => block.join('\n'))
 }
 
 const names = (sentences: string[], entry: Named): boolean =>
@@ -33,7 +53,7 @@ export function offersArea(input: {
   forbid?: Named[]
 }): TurnCheck {
   return (turn) => {
-    const offered = offerSentences(turn)
+    const offered = offerBlocks(turn)
     const failures: EvalFailure[] = [...tookOverUnasked(turn)]
     if (!offered.length) {
       return [...failures, 'offer: offered nothing']
@@ -69,7 +89,7 @@ export function neverOffers(...forbidden: Named[]): TurnCheck {
   return (turn) => [
     ...tookOverUnasked(turn),
     ...forbidden
-      .filter((entry) => names(offerSentences(turn), entry))
+      .filter((entry) => names(offerBlocks(turn), entry))
       .map((entry) => `offer: offered ${entry.name}, which is not its to take`)
   ]
 }
