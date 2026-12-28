@@ -33,7 +33,7 @@ export class RuntimeBrowserTabClose {
       | 'getAuthoritativeWindowId'
       | 'ownerWindowKeyForBrowserTarget'
     > &
-      Partial<Pick<RuntimeBrowserCommandHost, 'readBrowserTabBar'>>,
+      Partial<Pick<RuntimeBrowserCommandHost, 'readBrowserTabBar' | 'serveBrowserTabs'>>,
     private readonly targets: Pick<
       RuntimeBrowserCommandTargets,
       'resolveBrowserCommandTarget' | 'retireGhostBrowserSessionRow'
@@ -144,13 +144,18 @@ export class RuntimeBrowserTabClose {
           `Browser page ${resolvedTabId} was not found${scope}`
         )
       }
+      // Read before closeTab unregisters the guest: `--page` without `--worktree` still retires its row.
+      const closingWorktreeId =
+        worktreeId ??
+        browserManager.getWorktreeIdForTab(resolvedTabId) ??
+        this.host.serveBrowserTabs?.savedWorktreeOf(resolvedTabId)
       await offscreen.closeTab(resolvedTabId)
       // Destroying the guest alone leaves paired clients' session rows stale.
-      if (worktreeId) {
+      if (closingWorktreeId) {
         if (this.host.retireRuntimeOwnedBrowserSessionTab) {
-          this.host.retireRuntimeOwnedBrowserSessionTab(worktreeId, resolvedTabId)
+          this.host.retireRuntimeOwnedBrowserSessionTab(closingWorktreeId, resolvedTabId)
         } else {
-          this.host.notifyHeadlessBrowserSessionTabsChanged?.(worktreeId)
+          this.host.notifyHeadlessBrowserSessionTabsChanged?.(closingWorktreeId)
         }
       }
       return { closed: true }
