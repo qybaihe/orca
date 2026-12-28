@@ -45,11 +45,14 @@ export function cleanGeneratedText(raw: string, shape: 'git' | 'prose'): string 
     return stripLeadingReasoningBlock(text)
   }
 
-  // Discard CLI progress preambles before the actual answer.
+  // Discard CLI progress preambles before the actual answer; a subject can start with "Generating" or "Thinking", so require a bare word or trailing ellipsis.
   const firstNewline = text.indexOf('\n')
   if (firstNewline !== -1) {
-    const firstLine = text.slice(0, firstNewline)
-    if (/^(generating|thinking)\b/i.test(firstLine) || /^[.\u2026]+$/.test(firstLine.trim())) {
+    const firstLine = text.slice(0, firstNewline).trim()
+    if (
+      /^(?:generating|thinking)(?:\b.*(?:\.{3}|\u2026))?$/i.test(firstLine) ||
+      /^[.\u2026]+$/.test(firstLine)
+    ) {
       text = text.slice(firstNewline + 1).trim()
     }
   }
