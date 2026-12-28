@@ -214,6 +214,9 @@ export function durableWriteTempPath(finalPath: string, owner?: string): string 
   return `${finalPath}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}${ownerSuffix}.tmp`
 }
 
+// Staged temps carry the writer PID right after the target name (`<file>.<pid>...tmp`).
+const DURABLE_TEMP_SUFFIX = /^\d+\..+\.tmp$/
+
 /** Reclaim crashed writers’ temps; age guards protect other instances, and same-PID files need owner exit. */
 export async function removeStaleDurableWriteTempFiles(
   finalPath: string,
@@ -229,7 +232,7 @@ export async function removeStaleDurableWriteTempFiles(
     await Promise.all(
       names
         .filter((name) => {
-          if (!name.startsWith(prefix) || !name.endsWith('.tmp')) {
+          if (!name.startsWith(prefix) || !DURABLE_TEMP_SUFFIX.test(name.slice(prefix.length))) {
             return false
           }
           // The caller must await owner exit before reclaiming its current-process files.
