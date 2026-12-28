@@ -72,6 +72,7 @@ export class BrowserClientNetworkRouteRegistry {
       throw new Error('browser_client_network_route_authority_mismatch')
     }
     await this.settleClosingRoute(key, signal)
+    this.assertAdmission(signal)
     let retained = this.routes.get(key)
     const existing = retained !== undefined
     if (!retained) {

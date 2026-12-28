@@ -16,6 +16,8 @@ export function createRouteRetirement(): {
 /** Abort the wait without cancelling the underlying route work. */
 export function waitForRoute<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   if (signal.aborted) {
+    // Uncancelled work still rejects; observe it so an aborted wait cannot fault the process.
+    void work.catch(() => undefined)
     return Promise.reject(new Error('browser_client_network_route_aborted'))
   }
   return new Promise((resolve, reject) => {
