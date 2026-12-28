@@ -4,6 +4,7 @@ import {
   type ValidDiscoveredPlugin
 } from '../../discovery/plugin-discovery'
 import type { PluginEventDeliveryContext } from '../../events/plugin-event-delivery'
+import { isPluginErrored } from '../../activation/plugin-activation-policy'
 import type { PluginService } from '../../plugin-service'
 
 /** A plugin whose worker runs for as long as the plugin is enabled: hooks must answer at once,
@@ -28,13 +29,14 @@ export function pluginApprovedRevision(plugin: ValidDiscoveredPlugin): string {
 export type PluginResidentWorkerContext = Pick<
   PluginEventDeliveryContext,
   'plugins' | 'isRuntimeApproved' | 'ensureWorker'
-> & { isEnabled: () => boolean }
+> &
+  Pick<PluginService, 'workerState' | 'activationError'> & { isEnabled: () => boolean }
 
 /**
  * Starts the workers of enabled plugins that need a resident worker, so the first hooked action
  * never waits on (or slips past) a cold start and status bar items update without an event. Once
  * per approved revision: crash restarts follow the worker manager's own policy, and a worker it
- * marked errored stays down until the plugin changes.
+ * marked errored stays down until the plugin changes or an explicit stop clears the error.
  */
 export function createPluginResidentWorkerWarmer(context: PluginResidentWorkerContext): () => void {
   const warmed = new Map<string, string>()
@@ -57,7 +59,12 @@ export function createPluginResidentWorkerWarmer(context: PluginResidentWorkerCo
     }
     for (const plugin of resident) {
       const revision = pluginApprovedRevision(plugin)
-      if (warmed.get(plugin.pluginKey) === revision) {
+      // Why: an explicit stop (Restart, `orca plugin restart`) clears the error and leaves the
+      // worker inactive with no next event to start it; an errored one stays down as before.
+      const stopped =
+        context.workerState(plugin.pluginKey).state === 'inactive' &&
+        !isPluginErrored(context, plugin.pluginKey)
+      if (warmed.get(plugin.pluginKey) === revision && !stopped) {
         continue
       }
       warmed.set(plugin.pluginKey, revision)
@@ -69,11 +76,16 @@ export function createPluginResidentWorkerWarmer(context: PluginResidentWorkerCo
 
 /** Keeps resident workers started as plugins change. */
 export function installPluginResidentWorkerWarmer(
-  service: Pick<PluginService, 'eventDelivery' | 'options' | 'onChanged'>
+  service: Pick<
+    PluginService,
+    'eventDelivery' | 'options' | 'onChanged' | 'workerState' | 'activationError'
+  >
 ): void {
   service.onChanged(
     createPluginResidentWorkerWarmer({
       ...service.eventDelivery,
+      workerState: (pluginKey) => service.workerState(pluginKey),
+      activationError: (pluginKey) => service.activationError(pluginKey),
       isEnabled: () => service.options.isPluginSystemEnabled()
     })
   )
