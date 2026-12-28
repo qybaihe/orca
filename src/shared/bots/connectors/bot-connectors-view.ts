@@ -292,7 +292,13 @@ function serviceLines(service: BotConnectorService, botName: string): string[] {
   ]
 }
 
-const AUTOMATION_WORKSPACE_SOURCES: ReadonlySet<string> = new Set(['slack', 'github', 'linear'])
+const AUTOMATION_WORKSPACE_SOURCES: ReadonlySet<string> = new Set([
+  'slack',
+  'github',
+  'linear',
+  'lark',
+  'telegram'
+])
 
 function formatWorkspaceLines(workspaces: readonly BotConnectorWorkspace[]): string[] {
   return workspaces.flatMap((workspace) => [
