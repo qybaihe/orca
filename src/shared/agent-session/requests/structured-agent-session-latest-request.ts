@@ -206,6 +206,10 @@ export function latestStructuredAgentSessionPrompt(
   if (body.origin === 'bot-created') {
     return BOT_CREATED_STATUS_LABEL
   }
+  // A setup card's receipt and a restart's note already show these hidden turns.
+  if (body.origin === 'card-answer' || body.origin === 'restart-continuation') {
+    return ''
+  }
   const agyUser = antigravityUserDisplayText(item)
   return agyUser !== undefined
     ? (agyUser ?? '')
