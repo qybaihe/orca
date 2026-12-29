@@ -243,11 +243,18 @@ export class ExternalChromiumTabRegistry {
     params: Record<string, unknown>
   ): Promise<ExternalChromiumPageRecord> {
     const worktreeId = await this.resolveWorktreeId(host, params.worktree)
-    const page =
-      typeof params.page === 'string'
-        ? this.pagesByPublicId.get(params.page)
-        : this.findActivePage(worktreeId)
+    const requestedPageId =
+      typeof params.page === 'string' && params.page.length > 0 ? params.page : undefined
+    const page = requestedPageId
+      ? this.pagesByPublicId.get(requestedPageId)
+      : this.findActivePage(worktreeId)
     if (!page || (worktreeId && page.worktreeId !== worktreeId)) {
+      if (requestedPageId) {
+        throw new BrowserError(
+          'browser_tab_not_found',
+          `Browser page ${requestedPageId} was not found in this worktree.`
+        )
+      }
       throw new BrowserError('browser_no_tab', 'No browser tab is active in this worktree.')
     }
     return page
