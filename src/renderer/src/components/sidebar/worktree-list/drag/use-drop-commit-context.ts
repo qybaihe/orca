@@ -1,9 +1,12 @@
 import { useMemo } from 'react'
 import type { WorkspaceStatusDefinition } from '../../../../../../shared/worktree/types'
+import { getWorkspaceStatusGroupKey } from '#shared/workspace/status/workspace-statuses'
 import type { WorktreeDropCommitContext } from './drop-commit-context'
 import type { useWorktreeDragRuntime } from './use-runtime'
 import type { useWorktreeDragSession } from './use-session'
 import type { useWorktreeLineageDropCommit } from './use-lineage-drop-commit'
+import { getDragGroupHostHeaderKey, hostScopedDragGroupKey } from './groups'
+import { getFullDropIndexForWorktreeDragUnit } from './worktree-drag-units'
 
 export function useWorktreeDropCommitContext(args: {
   scrollRef: React.RefObject<HTMLDivElement | null>
@@ -24,7 +27,7 @@ export function useWorktreeDropCommitContext(args: {
     onPinWorktrees
   } = args
   const { worktreePointerDragRef } = runtime
-  const { worktreeDragSessionRef } = session
+  const { worktreeDragSessionRef, getWorktreeDragUnitGroups } = session
   return useMemo<WorktreeDropCommitContext>(() => {
     // Read confirmed copies at drop time because IDs alone also name other-host twins.
     const draggedCopies = () =>
@@ -36,7 +39,7 @@ export function useWorktreeDropCommitContext(args: {
       scrollRef,
       workspaceStatuses,
       getWorktreeDragGroups: session.getWorktreeDragGroups,
-      getWorktreeDragUnitGroups: session.getWorktreeDragUnitGroups,
+      getWorktreeDragUnitGroups,
       computeWorktreeDrop: session.computeWorktreeDrop,
       computeWorktreeStatusDrop: session.computeWorktreeStatusDrop,
       refreshWorktreeDragSession: session.refreshWorktreeDragSession,
@@ -47,12 +50,23 @@ export function useWorktreeDropCommitContext(args: {
       clearWorktreeDrag: runtime.clearWorktreeDrag,
       onMoveWorktreesToStatus: (worktreeIds, status) =>
         onMoveWorktreesToStatus(worktreeIds, status, draggedCopies()),
-      onMoveWorktreesToStatusAtIndex: (drop) =>
-        onMoveWorktreesToStatusAtIndex({
+      onMoveWorktreesToStatusAtIndex: (drop) => {
+        const fromGroupKey = drop.sourceGroupKey ?? sourceGroupKey()
+        // Why: computeWorktreeStatusDrop indexes drag units; moveWorktreesToStatusAtIndex ranks full rows.
+        return onMoveWorktreesToStatusAtIndex({
           ...drop,
-          sourceGroupKey: drop.sourceGroupKey ?? sourceGroupKey(),
-          draggedCopies: draggedCopies()
-        }),
+          sourceGroupKey: fromGroupKey,
+          draggedCopies: draggedCopies(),
+          dropIndex: getFullDropIndexForWorktreeDragUnit({
+            groups: getWorktreeDragUnitGroups(),
+            sourceGroupKey: hostScopedDragGroupKey(
+              getWorkspaceStatusGroupKey(drop.status),
+              fromGroupKey ? getDragGroupHostHeaderKey(fromGroupKey) : null
+            ),
+            dropIndex: drop.dropIndex
+          })
+        })
+      },
       onReorderWorktrees: (reorder) =>
         onReorderWorktrees({ ...reorder, draggedCopies: draggedCopies() }),
       onPinWorktrees: (worktreeIds) => onPinWorktrees(worktreeIds, draggedCopies())
@@ -72,7 +86,7 @@ export function useWorktreeDropCommitContext(args: {
     session.computeWorktreeStatusDrop,
     session.refreshWorktreeDragSession,
     session.getWorktreeDragGroups,
-    session.getWorktreeDragUnitGroups,
+    getWorktreeDragUnitGroups,
     workspaceStatuses,
     worktreeDragSessionRef,
     worktreePointerDragRef
