@@ -3,6 +3,7 @@ import type { AgentType } from '../contracts/agent-status-types'
 import { isClaudeManagementTitle } from '../title/agent-title-core'
 import { stripLeadingAgentTitleDecorationOrEmpty } from '../title/agent-title-decoration'
 import { formatAgentTypeLabel } from './agent-type-label'
+import { DSH_WHALE } from '../title/providers/dsh-terminal-title'
 import { isJcodeIdentityTerminalTitle } from '../title/providers/jcode-terminal-title'
 import { SYNTHETIC_AGENT_TITLE_PROFILES } from '../title/synthetic-agent-title'
 import type { TerminalTab } from '../../workspace-layout/terminal-tab-types'
@@ -28,7 +29,11 @@ const FALLBACK_TAB_TITLE_LOWER = 'agent'
 
 const AGENT_IDENTITY_ALIASES_LOWER: Readonly<Record<string, readonly string[]>> = {
   claude: ['claude code'],
-  gemini: ['gemini cli']
+  // Claude Agent Teams runs Claude Code, which paints `✳ Claude Code`.
+  'claude-agent-teams': ['claude code'],
+  gemini: ['gemini cli'],
+  // Qoder CN paints `Qoder CLI CN`, and normalizes non-Latin session titles down to `Qoder CLI`.
+  'qoder-cn': ['qoder cli cn', 'qoder cli']
 }
 
 const STATUS_WITH_CONTEXT_RE = /^(?:ready|idle|done)(?:\s+\([^)]*\))?$/i
@@ -53,6 +58,10 @@ function isAgentIdentityStatusTitle(
   agentTypeLabelLower: string
 ): boolean {
   if (isIdentityStatusTitle(titleLower, agentTypeLabelLower)) {
+    return true
+  }
+  // DSH's ready frame is a status glyph and its whale mark (`✦ 🐋`), with no text label.
+  if (agentType === 'dsh' && titleLower === DSH_WHALE) {
     return true
   }
   return (
