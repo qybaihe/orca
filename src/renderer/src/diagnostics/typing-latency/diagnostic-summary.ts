@@ -133,6 +133,8 @@ export type TypingCensusStoreView = {
   agentStatusByPaneKey?: ReadonlyMap<string, unknown> | null
   activeTabId?: string | null
   activeTabType?: string | null
+  /** Sidebar agent activity layout lives on the UI slice, not GlobalSettings. */
+  agentActivityDisplayMode?: string | null
   settings?: Record<string, unknown> | null
 }
 
@@ -252,7 +254,9 @@ export function summarizeTypingScaleCensus(input: {
     settings: {
       tabAutoGenerateTitle: readBoolean(settings, 'tabAutoGenerateTitle'),
       compactWorktreeCards: readBoolean(settings, 'compactWorktreeCards'),
-      agentActivityDisplayMode: readString(settings, 'agentActivityDisplayMode'),
+      agentActivityDisplayMode:
+        readString(state, 'agentActivityDisplayMode') ??
+        readString(settings, 'agentActivityDisplayMode'),
       terminalScrollbackRows: readNumber(settings, 'terminalScrollbackRows'),
       terminalGpuAcceleration: readString(settings, 'terminalGpuAcceleration')
     },
