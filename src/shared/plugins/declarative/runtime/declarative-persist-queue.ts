@@ -1,5 +1,5 @@
 import { persistedEntry, type OrcaAtom, type OrcaPersistedEntry } from './declarative-atoms'
-import { assertPlainJson } from './declarative-evaluate'
+import { plainJsonCopy } from './declarative-evaluate'
 
 const PERSIST_DEBOUNCE_MS = 400
 
@@ -30,8 +30,8 @@ export function createPersistQueue(options: {
         continue
       }
       try {
-        assertPlainJson(entry.value, `persisted atom "${entry.key}"`)
-        entries.push(entry)
+        const value = plainJsonCopy(entry.value, `persisted atom "${entry.key}"`)
+        entries.push({ ...entry, value })
       } catch (error) {
         options.report(error)
       }

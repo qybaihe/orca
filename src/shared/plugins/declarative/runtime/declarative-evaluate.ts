@@ -67,7 +67,7 @@ export function assertPlainJson(value: unknown, where: string, depth = 0): void 
 }
 
 /** A checked copy without absent (`undefined`) object fields, which the host's schemas refuse. */
-function plainJsonCopy(value: unknown, where: string): unknown {
+export function plainJsonCopy(value: unknown, where: string): unknown {
   assertPlainJson(value, where)
   return withoutUndefined(value)
 }
